@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d0b2e">
+  <title>Bingo Musical</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="player">
+  <div id="offline" class="banner hidden">Sin conexión… reconectando</div>
+  <main>
+    <section id="v-loading" class="view center"><div class="pulse"></div></section>
+
+    <section id="v-join" class="view center hidden">
+      <p class="brand" data-ev="brand"></p>
+      <p class="event" data-ev="title"></p>
+      <h1 class="logo">🎵 Bingo <span>Musical</span></h1>
+      <p class="welcome" data-ev="welcome"></p>
+      <p class="hint">Escucha cada canción y márcala si está en tu cartón.</p>
+      <form id="joinForm">
+        <input id="name" maxlength="30" placeholder="Tu nombre" autocomplete="given-name" required>
+        <button class="primary">Entrar al bingo</button>
+      </form>
+      <p id="joinErr" class="err"></p>
+    </section>
+
+    <section id="v-wait" class="view center hidden">
+      <p class="brand" data-ev="brand"></p>
+      <p class="event" data-ev="title"></p>
+      <h1 class="logo">🎵 Bingo <span>Musical</span></h1>
+      <p style="font-size:20px">¡Hola <b id="waitName"></b>! 👋</p>
+      <p class="welcome" data-ev="welcome"></p>
+      <p class="hint">Tu cartón aparecerá aquí cuando empiece la partida. Deja esta página abierta.</p>
+      <div class="pulse"></div>
+    </section>
+
+    <section id="v-intro" class="view center hidden">
+      <p class="brand" data-ev="brand"></p>
+      <p class="event" data-ev="title"></p>
+      <div id="introSing">
+        <h1 class="logo">🎤 ¡Prepárate,<br><span>vamos a cantar!</span></h1>
+        <p id="introTitle" class="hint"></p>
+        <div id="introLyrics" class="lyrics"></div>
+      </div>
+      <div id="introCount" class="hidden">
+        <p class="count-label">El bingo empieza en</p>
+        <div id="introNum" class="countnum"></div>
+      </div>
+    </section>
+
+    <section id="v-game" class="view hidden">
+      <div class="topstrip" data-ev="header"></div>
+      <header class="status">
+        <div class="now">
+          <span id="songN">Esperando la primera canción…</span>
+          <span id="songTitle"></span>
+          <div class="bar"><div id="barFill"></div></div>
+        </div>
+        <div class="pat"><div id="patMini" class="mini"></div><span id="patName"></span></div>
+      </header>
+      <div class="cardhead"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div>
+      <div id="card" class="card"></div>
+      <button id="bingoBtn" class="bingo">¡BINGO!</button>
+      <p id="claimMsg" class="msg"></p>
+      <details id="revealedBox" class="hidden">
+        <summary>Canciones que ya sonaron (<span id="revCount">0</span>)</summary>
+        <ol id="revealed"></ol>
+      </details>
+      <p class="me">Jugando como <b id="meName"></b></p>
+    </section>
+  </main>
+
+  <div id="celebrate" class="celebrate hidden">
+    <h2>¡BINGO!</h2>
+    <p id="celebrateText"></p>
+    <button class="primary" id="celebrateClose">Seguir jugando</button>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/intro.js"></script>
+  <script src="/player.js"></script>
+</body>
+</html>

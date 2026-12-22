@@ -1,0 +1,23 @@
+{
+  "name": "bingo-musical",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bingo musical en tiempo real para cientos de jugadores desde el celular",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "loadtest": "node scripts/loadtest.js",
+    "seed": "node scripts/export-seed.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

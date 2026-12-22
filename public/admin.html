@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bingo Musical · Panel</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin">
+  <section id="login" class="login">
+    <h1 class="logo">🎵 Panel del <span>Bingo</span></h1>
+    <form id="loginForm">
+      <input type="password" id="pw" placeholder="Contraseña de administrador" autocomplete="current-password" required>
+      <button class="primary">Entrar</button>
+    </form>
+    <p id="loginErr" class="err"></p>
+  </section>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <b>🎵 Bingo Musical</b>
+      <span id="phaseBadge" class="badge"></span>
+      <span id="stats"></span>
+      <a href="/pantalla" target="_blank" rel="noopener">Abrir pantalla para proyectar ↗</a>
+    </header>
+    <nav class="tabs">
+      <button data-tab="juego" class="active">Juego</button>
+      <button data-tab="previa">Previa</button>
+      <button data-tab="canciones">Canciones</button>
+      <button data-tab="jugadores">Jugadores</button>
+      <button data-tab="ajustes">Ajustes</button>
+    </nav>
+
+    <div class="layout">
+      <div class="main">
+        <!-- ───── Juego ───── -->
+        <section id="t-juego" class="tab">
+          <div id="setupBox">
+            <h3>Preparar partida</h3>
+            <p id="setupInfo"></p>
+            <div id="setupWarn"></div>
+
+            <h3>Previa</h3>
+            <div class="controls">
+              <button id="introSingBtn" class="primary big">🎤 1 · ¡Prepárate, vamos a cantar!</button>
+              <button id="introCdBtn" class="primary big">⏱ 2 · Cuenta regresiva y empezar</button>
+              <button id="introClearBtn">Quitar previa</button>
+            </div>
+            <p id="introStatus" class="hint"></p>
+            <div id="introPreview" class="lyrics small hidden"></div>
+
+            <h3>O empezar directo</h3>
+            <button id="startBtn">Empezar partida sin previa</button>
+            <p class="hint">Los que entren después de empezar también reciben su cartón.</p>
+          </div>
+
+          <div id="playBox" class="hidden">
+            <div class="nowcard">
+              <div class="label">Sonando ahora</div>
+              <div id="nowTitle">—</div>
+              <div id="nowMeta" class="hint"></div>
+              <div id="ytErr" class="err"></div>
+            </div>
+            <div class="controls">
+              <button id="nextBtn" class="primary big">▶ Siguiente canción al azar</button>
+              <button id="replayBtn">🔁 Repetir fragmento</button>
+              <button id="stopBtn">⏹ Parar</button>
+              <button id="undoBtn">↩ Deshacer última</button>
+            </div>
+
+            <h3>Figura que se está jugando</h3>
+            <div id="patternPicker" class="pickers"></div>
+            <div id="maskBox" class="hidden">
+              <p class="hint">Haz clic en las casillas para dibujar la figura:</p>
+              <div id="maskEditor" class="mask"></div>
+            </div>
+
+            <h3>🏆 Ganadores</h3>
+            <ol id="winners" class="plain"></ol>
+
+            <h3>Intentos de BINGO</h3>
+            <ul id="claims" class="plain claims"></ul>
+
+            <h3>Canciones pendientes <input id="pendingFilter" placeholder="Buscar…" style="padding:6px 10px"></h3>
+            <p class="hint">¿Pones la música desde Spotify u otra app? Haz clic en la canción que está sonando para marcarla como sonada.</p>
+            <ul id="pending" class="songpick"></ul>
+
+            <h3>Ya sonaron (<span id="drawnCount">0</span>)</h3>
+            <ol id="drawn" class="plain drawnlist"></ol>
+
+            <p style="margin-top:24px"><button id="endBtn" class="danger">Terminar partida</button></p>
+          </div>
+        </section>
+
+        <!-- ───── Previa ───── -->
+        <section id="t-previa" class="tab hidden">
+          <div class="box">
+            <h3>1 · Canción para cantar (karaoke)</h3>
+            <label class="field">Nombre de la canción <input id="wTitle" placeholder="Ej: Los peces en el río"></label>
+            <label class="field">Link de YouTube <input id="wYt" placeholder="https://youtu.be/…"></label>
+            <div class="row">
+              <label class="field">Desde el segundo <input id="wStart" placeholder="0 o 1:05" style="width:120px"></label>
+              <label class="field">Duración (segundos) <input id="wDur" type="number" min="5" max="120" style="width:120px"></label>
+            </div>
+            <label class="field" style="max-width:none">Letra: un verso por línea
+              <textarea id="wLyrics" rows="10" placeholder="Pega la letra aquí, un verso por línea.&#10;Luego presiona “Marcar tiempos” para sincronizarla."></textarea>
+            </label>
+            <p class="hint">Opciones para sincronizar: presiona <b>⏱ Marcar tiempos</b> y toca “Marcar” (o la barra espaciadora) cada vez que empieza un verso. También puedes escribir el tiempo delante (<code>0:12.5 Verso</code>) o pegar un archivo .lrc. Si no pones tiempos, los versos se reparten parejo en la duración.</p>
+            <div class="row">
+              <button id="wSave" class="primary">Guardar</button>
+              <button id="wSync">⏱ Marcar tiempos</button>
+              <button id="wTest">▶ Probar con letra</button>
+              <button id="wStop">⏹ Parar</button>
+              <span id="wMsg" class="hint"></span>
+            </div>
+            <div id="syncBox" class="nowcard hidden" style="margin-top:12px">
+              <div class="label">Toca “Marcar” justo cuando empieza este verso (o barra espaciadora)</div>
+              <div id="syncLine" style="font-size:22px;font-weight:700;margin:6px 0"></div>
+              <div id="syncNext" class="hint"></div>
+              <div class="row"><button id="syncMark" class="primary big">Marcar</button><button id="syncDone">Terminar</button></div>
+            </div>
+            <div id="wPreview" class="lyrics small hidden"></div>
+          </div>
+          <div class="box">
+            <h3>2 · Cuenta regresiva</h3>
+            <label class="field">Segundos <input id="cdSecs" type="number" min="3" max="60" style="width:120px"></label>
+            <p class="hint">Al llegar a cero se reparten los cartones y empieza el bingo.</p>
+          </div>
+          <p class="hint">Para lanzar la previa, ve a la pestaña <b>Juego</b>.</p>
+        </section>
+
+        <!-- ───── Canciones ───── -->
+        <section id="t-canciones" class="tab hidden">
+          <div id="songsLocked" class="warn hidden">Hay una partida en curso: solo puedes cambiar el link de YouTube y el segundo de inicio.</div>
+          <div class="box">
+            <h3>Importar playlist de YouTube o YouTube Music</h3>
+            <div class="row">
+              <input id="plUrl" placeholder="https://music.youtube.com/playlist?list=…">
+              <button id="plBtn" class="primary">Importar</button>
+            </div>
+            <p id="plMsg" class="hint">La playlist debe ser pública o “no listada”.</p>
+          </div>
+          <div class="box">
+            <h3>Agregar canciones (una por línea)</h3>
+            <p class="hint">
+              Puedes pegar:<br>
+              • Un link de YouTube / YouTube Music → busca el título solo y la reproduce desde aquí.<br>
+              • Links de Spotify (en Spotify de escritorio: abre la playlist, Ctrl+A y Ctrl+C) → busca el título; tú la pones desde Spotify.<br>
+              • Solo el título, o <code>Título - Artista | link de YouTube | 1:05</code> (el número es desde qué segundo suena).
+            </p>
+            <textarea id="addText" rows="7" placeholder="https://youtu.be/…&#10;https://open.spotify.com/track/…&#10;La Bamba - Ritchie Valens | https://youtu.be/… | 0:35"></textarea>
+            <p><button id="addBtn" class="primary">Agregar</button> <span id="addMsg" class="hint"></span></p>
+          </div>
+          <div class="box">
+            <h3>Lista de canciones (<span id="songCount">0</span>)
+              <button id="clearSongs" class="danger small">Borrar todas</button></h3>
+            <p class="hint">“Inicio” = desde qué segundo suena el fragmento (vacío = valor por defecto de Ajustes). Usa ▶ para probar.</p>
+            <table>
+              <thead><tr><th>#</th><th>Título</th><th>YouTube</th><th>Inicio</th><th></th></tr></thead>
+              <tbody id="songRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ───── Jugadores ───── -->
+        <section id="t-jugadores" class="tab hidden">
+          <p id="playersInfo"></p>
+          <input id="playerFilter" placeholder="Buscar jugador…" style="margin-bottom:10px">
+          <table>
+            <thead><tr><th>Nombre</th><th>Marcas</th><th>Premios</th><th></th></tr></thead>
+            <tbody id="playerRows"></tbody>
+          </table>
+        </section>
+
+        <!-- ───── Ajustes ───── -->
+        <section id="t-ajustes" class="tab hidden">
+          <label class="field">Nombre grande (arriba de todo)
+            <input id="setBrand" placeholder="Salitre Living">
+          </label>
+          <label class="field">Franja fija arriba durante el juego (celulares)
+            <input id="setHeader" placeholder="Torre 4 - Novenitas 2026 - SL">
+          </label>
+          <label class="field">Título del evento
+            <input id="setTitle" placeholder="Bingo Novena · Día 7 · Torre 4">
+          </label>
+          <label class="field" style="max-width:600px">Mensaje de bienvenida (celulares y pantalla, antes de empezar)
+            <textarea id="setWelcome" rows="4"></textarea>
+          </label>
+          <label class="field">Segundos que suena cada canción
+            <input type="number" id="setClip" min="3" max="60">
+          </label>
+          <label class="field">Segundo de inicio por defecto (para saltarse la intro)
+            <input type="number" id="setStart" min="0" max="600">
+          </label>
+          <label class="check"><input type="checkbox" id="setReveal">
+            Mostrar a los jugadores el título de cada canción cuando termina el fragmento
+          </label>
+          <p class="hint">Si está desactivado, los jugadores tienen que reconocer la canción de oído (más difícil).</p>
+        </section>
+      </div>
+
+      <aside class="side">
+        <div>
+          <div id="ytWrap"><div id="yt"></div></div>
+          <p class="hint">Este reproductor es el que suena: conecta este computador al parlante.</p>
+          <label class="check" style="margin:0">Volumen <input type="range" id="vol" min="0" max="100" value="100" style="flex:1"></label>
+        </div>
+        <div class="join">
+          <img src="/qr.svg" alt="Código QR para entrar al bingo">
+          <div id="joinUrl"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/intro.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
