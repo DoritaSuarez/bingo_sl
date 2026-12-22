@@ -26,6 +26,7 @@
     <nav class="tabs">
       <button data-tab="juego" class="active">Juego</button>
       <button data-tab="previa">Previa</button>
+      <button data-tab="rifa">Rifa</button>
       <button data-tab="canciones">Canciones</button>
       <button data-tab="jugadores">Jugadores</button>
       <button data-tab="ajustes">Ajustes</button>
@@ -127,6 +128,48 @@
             <p class="hint">Al llegar a cero se reparten los cartones y empieza el bingo.</p>
           </div>
           <p class="hint">Para lanzar la previa, ve a la pestaña <b>Juego</b>.</p>
+        </section>
+
+        <!-- ───── Rifa ───── -->
+        <section id="t-rifa" class="tab hidden">
+          <div class="box">
+            <h3>Configuración</h3>
+            <label class="field">Premio <input id="rfPrize" placeholder="Ej: Ancheta navideña"></label>
+            <div class="row">
+              <label class="field">Balotas desde <input id="rfFrom" type="number" min="0" style="width:110px"></label>
+              <label class="field">hasta <input id="rfTo" type="number" min="0" style="width:110px"></label>
+            </div>
+            <button id="rfSave" class="primary">Guardar</button>
+            <p class="hint">El rango no se puede cambiar cuando ya hay balotas tomadas (reinicia la rifa para eso).</p>
+          </div>
+
+          <div class="box">
+            <h3>Inscripción <span id="rfBadge" class="badge"></span></h3>
+            <p id="rfStats"></p>
+            <div class="controls">
+              <button id="rfOpen" class="primary">Abrir rifa</button>
+              <button id="rfCloseBtn">Cerrar inscripción</button>
+            </div>
+            <p class="hint">Con la rifa abierta aparece el botón “🎟 Rifa” en los celulares. Cada persona marca “YA PAGUÉ MI CUOTA” y escoge una balota. La casilla es solo una declaración: verifica el pago antes de entregar el premio.</p>
+          </div>
+
+          <div class="box">
+            <h3>Sorteo</h3>
+            <button id="rfDraw" class="primary big" style="font-size:20px;padding:16px 26px">🎉 Rifar ahora</button>
+            <p class="hint">Cierra la inscripción y sortea entre las balotas tomadas que no han ganado. En los celulares y la pantalla los números giran 6 segundos y aparece la ganadora. Puedes rifar varias veces (cambia el premio antes de cada una).</p>
+            <ol id="rfWinners" class="plain"></ol>
+            <button id="rfHide" class="small">Quitar el resultado de las pantallas</button>
+          </div>
+
+          <div class="box">
+            <h3>Balotas tomadas</h3>
+            <input id="rfFilter" placeholder="Buscar por nombre o número…" style="margin-bottom:10px">
+            <table>
+              <thead><tr><th>Balota</th><th>Nombre</th><th></th></tr></thead>
+              <tbody id="rfRows"></tbody>
+            </table>
+            <p style="margin-top:16px"><button id="rfReset" class="danger small">Reiniciar rifa (borra balotas y ganadores)</button></p>
+          </div>
         </section>
 
         <!-- ───── Canciones ───── -->

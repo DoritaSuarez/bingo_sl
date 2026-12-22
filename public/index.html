@@ -17,6 +17,7 @@
       <p class="event" data-ev="title"></p>
       <h1 class="logo">🎵 Bingo <span>Musical</span></h1>
       <p class="welcome" data-ev="welcome"></p>
+      <div class="raffle-card hidden" data-raffle></div>
       <p class="hint">Escucha cada canción y márcala si está en tu cartón.</p>
       <form id="joinForm">
         <input id="name" maxlength="30" placeholder="Tu nombre" autocomplete="given-name" required>
@@ -31,6 +32,7 @@
       <h1 class="logo">🎵 Bingo <span>Musical</span></h1>
       <p style="font-size:20px">¡Hola <b id="waitName"></b>! 👋</p>
       <p class="welcome" data-ev="welcome"></p>
+      <div class="raffle-card hidden" data-raffle></div>
       <p class="hint">Tu cartón aparecerá aquí cuando empiece la partida. Deja esta página abierta.</p>
       <div class="pulse"></div>
     </section>
@@ -62,6 +64,7 @@
       <div class="cardhead"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div>
       <div id="card" class="card"></div>
       <button id="bingoBtn" class="bingo">¡BINGO!</button>
+      <div class="raffle-card compact hidden" data-raffle></div>
       <p id="claimMsg" class="msg"></p>
       <details id="revealedBox" class="hidden">
         <summary>Canciones que ya sonaron (<span id="revCount">0</span>)</summary>
@@ -70,6 +73,43 @@
       <p class="me">Jugando como <b id="meName"></b></p>
     </section>
   </main>
+
+  <!-- ───── Rifa ───── -->
+  <div id="rafflePanel" class="sheet hidden">
+    <div class="sheet-inner">
+      <button id="raffleClose" class="close" aria-label="Cerrar">✕</button>
+      <h2 class="logo">🎟 <span>Rifa</span></h2>
+      <p id="rafflePrize" class="welcome"></p>
+
+      <div id="rStepMine" class="hidden center-text">
+        <p>Tu balota es</p>
+        <div id="rMyNum" class="ball big"></div>
+        <p class="hint">¡Mucha suerte! La rifa se hace cuando el animador lo diga. Deja esta página abierta.</p>
+      </div>
+
+      <div id="rStepClosed" class="hidden center-text">
+        <p>La rifa no está abierta en este momento.</p>
+      </div>
+
+      <div id="rStepPay" class="hidden">
+        <label class="paybox"><input type="checkbox" id="rPaid"><span>YA PAGUÉ MI CUOTA</span></label>
+        <button id="rNext" class="primary bigbtn" disabled>Seguir</button>
+      </div>
+
+      <div id="rStepPick" class="hidden">
+        <button id="rRandom" class="primary bigbtn">🎲 Escoger al azar</button>
+        <p class="hint center-text">o toca la balota que quieras (las grises ya están tomadas · <span id="rFree"></span>)</p>
+        <div id="rGrid" class="balls"></div>
+      </div>
+      <p id="rMsg" class="msg bad"></p>
+    </div>
+  </div>
+  <div id="drawOverlay" class="celebrate draw hidden">
+    <p id="drawLabel" class="count-label"></p>
+    <div id="drawNum" class="ball huge"></div>
+    <p id="drawWho" class="draw-who"></p>
+    <button class="primary" id="drawClose">Cerrar</button>
+  </div>
 
   <div id="celebrate" class="celebrate hidden">
     <h2>¡BINGO!</h2>
@@ -80,6 +120,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/intro.js"></script>
+  <script src="/raffle.js"></script>
   <script src="/player.js"></script>
 </body>
 </html>

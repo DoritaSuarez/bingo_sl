@@ -42,6 +42,8 @@ function defaultState() {
     // intro: null | { stage: 'sing', playingAt, endsAt, ended } | { stage: 'countdown', endsAt }
     game: { id: 0, phase: 'setup', drawn: [], current: null, winners: [], claims: [], intro: null },
     players: {}, // token -> { token, id, name, card, marks, wins, lockUntil }
+    // Rifa: tickets = { "23": idJugador }, draws = [{ number, playerId, name, prize, at }]
+    raffle: { from: 1, to: 50, prize: '', open: false, tickets: {}, draws: [] },
   };
 }
 
@@ -58,7 +60,12 @@ function loadState() {
     } else {
       s = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     }
-    const st = { ...base, ...s, settings: { ...base.settings, ...s.settings }, game: { ...base.game, ...s.game } };
+    const st = {
+      ...base, ...s,
+      settings: { ...base.settings, ...s.settings },
+      game: { ...base.game, ...s.game },
+      raffle: { ...base.raffle, ...s.raffle },
+    };
     if (st.game.current) st.game.current.ended = true;
     st.game.intro = null;
     console.log(`Estado cargado: ${st.songs.length} canciones, ${Object.keys(st.players).length} jugadores`);
@@ -152,6 +159,7 @@ function publicGame() {
     eventTitle: s.eventTitle,
     welcome: s.welcome,
     intro: publicIntro(),
+    raffle: publicRaffle(),
     pattern: s.pattern,
     patternName: G.PATTERNS[s.pattern],
     mask: s.customMask,
@@ -176,11 +184,30 @@ function publicIntro() {
   return { stage: 'sing', title: w.title, start: w.start, playingAt: i.playingAt, endsAt: i.endsAt, ended: !!i.ended, lines: w.lines };
 }
 
+// ── Rifa ──
+let raffleDrawing = null; // { endsAt, pool } mientras giran los números
+let raffleLast = null; // { number, name, prize, at } último resultado, para mostrarlo
+const raffleNumberOf = (p) => {
+  for (const [n, id] of Object.entries(state.raffle.tickets)) if (id === p.id) return Number(n);
+  return null;
+};
+function publicRaffle() {
+  const r = state.raffle;
+  return {
+    open: r.open, from: r.from, to: r.to, prize: r.prize,
+    taken: Object.keys(r.tickets).map(Number),
+    winners: r.draws.map((d) => ({ number: d.number, name: d.name, prize: d.prize })),
+    drawing: raffleDrawing,
+    last: raffleLast,
+  };
+}
+
 function playerView(p) {
   return {
     token: p.token,
     id: p.id,
     name: p.name,
+    raffleNumber: raffleNumberOf(p),
     card: p.card ? p.card.map((id) => (id === null ? null : titleOf(id))) : null,
     marks: p.marks || null,
     lockUntil: p.lockUntil || 0,
@@ -204,6 +231,16 @@ function adminState() {
       marks: p.marks ? p.marks.filter(Boolean).length - 1 : 0,
       wins: (p.wins || []).length,
     })),
+    raffle: {
+      ...state.raffle,
+      drawing: raffleDrawing,
+      participants: Object.entries(state.raffle.tickets)
+        .map(([n, id]) => {
+          const p = byId.get(id);
+          return { number: Number(n), id, name: p?.name || '?', online: p ? isOnline(p) : false };
+        })
+        .sort((a, b) => a.number - b.number),
+    },
     online: io.of('/').sockets.size,
     minSongs: MIN_SONGS,
     patterns: G.PATTERNS,
@@ -331,6 +368,31 @@ io.on('connection', (socket) => {
     }
     save();
     adminDirty();
+  });
+
+  // Rifa: el jugador confirma que pagó y escoge (o pide al azar) una balota
+  socket.on('raffle:pick', (d, ack) => {
+    const reply = fnOr(ack);
+    const p = socket.data.player, r = state.raffle;
+    if (!p) return reply({ ok: false, error: 'Primero escribe tu nombre.' });
+    if (!r.open) return reply({ ok: false, error: 'La rifa está cerrada.' });
+    if (d?.paid !== true) return reply({ ok: false, error: 'Marca la casilla "Ya pagué mi cuota".' });
+    if (raffleNumberOf(p) !== null) return reply({ ok: false, error: 'Ya tienes una balota.', me: playerView(p) });
+    let n;
+    if (d.random) {
+      const free = [];
+      for (let i = r.from; i <= r.to; i++) if (!r.tickets[i]) free.push(i);
+      if (!free.length) return reply({ ok: false, error: 'Ya no quedan balotas libres.' });
+      n = free[crypto.randomInt(free.length)];
+    } else {
+      n = Number(d.number);
+      if (!Number.isInteger(n) || n < r.from || n > r.to) return reply({ ok: false, error: 'Esa balota no existe.' });
+      if (r.tickets[n]) return reply({ ok: false, error: `La balota ${n} ya la tomó otra persona. Escoge otra.` });
+    }
+    r.tickets[n] = p.id;
+    io.to('p:' + p.id).emit('me', playerView(p));
+    broadcastGame(); save(); adminDirty();
+    reply({ ok: true, number: n, me: playerView(p) });
   });
 
   socket.on('disconnect', () => adminDirty());
@@ -606,8 +668,71 @@ admin.on('connection', (socket) => {
     }
     delete state.players[p.token];
     byId.delete(p.id);
+    const n = raffleNumberOf(p);
+    if (n !== null) { delete state.raffle.tickets[n]; broadcastGame(); }
     save(); adminDirty();
   });
+
+  // ── Rifa ──
+  on('raffle:set', (d) => {
+    const r = state.raffle;
+    if ('prize' in d) r.prize = String(d.prize || '').trim().slice(0, 120);
+    if ('from' in d || 'to' in d) {
+      const from = Math.round(Number(d.from ?? r.from)), to = Math.round(Number(d.to ?? r.to));
+      if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to < from) throw new Error('Rango no válido');
+      if (to - from + 1 > 1000) throw new Error('Máximo 1000 balotas');
+      if ((from !== r.from || to !== r.to) && Object.keys(r.tickets).length)
+        throw new Error('Ya hay balotas tomadas. Reinicia la rifa para cambiar el rango.');
+      r.from = from; r.to = to;
+    }
+    broadcastGame(); save(); adminDirty();
+  });
+
+  on('raffle:open', (d) => {
+    state.raffle.open = !!d.open;
+    broadcastGame(); save(); adminDirty();
+  });
+
+  on('raffle:draw', () => {
+    const r = state.raffle;
+    if (raffleDrawing) throw new Error('Ya se está rifando.');
+    const won = new Set(r.draws.map((x) => x.number));
+    const pool = Object.keys(r.tickets).map(Number).filter((n) => !won.has(n));
+    if (!pool.length) throw new Error('No hay balotas tomadas para rifar (o ya ganaron todas).');
+    r.open = false; // al rifar se cierra la inscripción
+    raffleDrawing = { endsAt: Date.now() + 6000, pool };
+    raffleLast = null;
+    setTimeout(() => {
+      const number = pool[crypto.randomInt(pool.length)];
+      const p = byId.get(r.tickets[number]);
+      const draw = { number, playerId: r.tickets[number], name: p?.name || '?', prize: r.prize, at: Date.now() };
+      r.draws.push(draw);
+      raffleDrawing = null;
+      raffleLast = { number, name: draw.name, prize: draw.prize, at: draw.at };
+      broadcastGame(); save(); adminDirty();
+    }, raffleDrawing.endsAt - Date.now());
+    broadcastGame(); adminDirty();
+  });
+
+  on('raffle:remove', (d) => {
+    const r = state.raffle, id = r.tickets[d.number];
+    if (!id) throw new Error('Esa balota está libre.');
+    delete r.tickets[d.number];
+    const p = byId.get(id);
+    if (p) io.to('p:' + p.id).emit('me', playerView(p));
+    broadcastGame(); save(); adminDirty();
+  });
+
+  on('raffle:reset', () => {
+    const r = state.raffle;
+    if (raffleDrawing) throw new Error('Espera a que termine el sorteo.');
+    const ids = new Set(Object.values(r.tickets));
+    r.tickets = {}; r.draws = []; r.open = false; raffleLast = null;
+    for (const id of ids) { const p = byId.get(id); if (p) io.to('p:' + p.id).emit('me', playerView(p)); }
+    broadcastGame(); save(); adminDirty();
+  });
+
+  on('raffle:hide', () => { raffleLast = null; broadcastGame(); adminDirty(); });
 });
 
 server.listen(PORT, () => {

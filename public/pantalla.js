@@ -38,13 +38,27 @@
     ol.innerHTML = '';
     g.winners.forEach((w) => { const li = document.createElement('li'); li.textContent = `${w.name} — ${w.pattern}`; ol.appendChild(li); });
     if (!g.winners.length) ol.innerHTML = '<li class="hint">Aún nadie</li>';
+
+    // Rifa en la barra lateral
+    const r = g.raffle;
+    const showRaffle = r && (r.open || r.taken.length || r.winners.length);
+    $('raffleSide').classList.toggle('hidden', !showRaffle);
+    if (showRaffle) {
+      const total = r.to - r.from + 1;
+      $('raffleInfo').textContent = (r.prize ? `· ${r.prize} ` : '') + (r.open ? `· inscripción abierta (${r.taken.length}/${total})` : `· ${r.taken.length} balotas`);
+      const rw = $('raffleWinners');
+      rw.innerHTML = '';
+      r.winners.forEach((w) => { const li = document.createElement('li'); li.textContent = `Balota ${w.number} — ${w.name}`; rw.appendChild(li); });
+    }
   }
 
+  const drawEls = { box: $('drawOverlay'), label: $('drawLabel'), num: $('drawNum'), who: $('drawWho') };
   const introEls = { sing: $('introSing'), count: $('introCount'), title: $('introTitle'), lyrics: $('introLyrics'), num: $('introNum') };
 
   function tick() {
     requestAnimationFrame(tick);
     if (!game) return;
+    if (game.raffle) RaffleDraw.update(drawEls, game.raffle, Date.now() + offset, null);
     const inIntro = !!game.intro && game.phase !== 'playing';
     $('introBox').classList.toggle('hidden', !inIntro);
     $('gameBox').classList.toggle('hidden', inIntro);

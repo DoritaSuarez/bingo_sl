@@ -415,6 +415,56 @@
   }
   requestAnimationFrame(introTick);
 
+  // ───────── Rifa ─────────
+  let rfSig = '';
+  $('rfSave').addEventListener('click', async () => {
+    const r = await call('raffle:set', { prize: $('rfPrize').value, from: $('rfFrom').value, to: $('rfTo').value });
+    if (r.ok) toast('Rifa guardada ✔');
+  });
+  $('rfOpen').addEventListener('click', () => call('raffle:open', { open: true }));
+  $('rfCloseBtn').addEventListener('click', () => call('raffle:open', { open: false }));
+  $('rfDraw').addEventListener('click', () => {
+    const r = S.raffle;
+    const left = r.participants.filter((p) => !r.draws.some((d) => d.number === p.number)).length;
+    if (confirm(`¿Rifar ahora${r.prize ? ' "' + r.prize + '"' : ''} entre ${left} balotas? Se cierra la inscripción.`)) call('raffle:draw');
+  });
+  $('rfHide').addEventListener('click', () => call('raffle:hide'));
+  $('rfReset').addEventListener('click', () => {
+    if (confirm('¿Reiniciar la rifa? Se borran TODAS las balotas tomadas y los ganadores.')) call('raffle:reset');
+  });
+  $('rfFilter').addEventListener('input', () => renderRaffle());
+  $('rfRows').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-n]');
+    if (b && confirm(`¿Liberar la balota ${b.dataset.n}? La persona tendrá que escoger otra.`)) call('raffle:remove', { number: Number(b.dataset.n) });
+  });
+
+  function renderRaffle() {
+    const r = S.raffle;
+    const total = r.to - r.from + 1;
+    const sig = JSON.stringify([r.prize, r.from, r.to]);
+    const editing = ['rfPrize', 'rfFrom', 'rfTo'].some((f) => document.activeElement === $(f));
+    if (sig !== rfSig && !editing) {
+      rfSig = sig;
+      $('rfPrize').value = r.prize; $('rfFrom').value = r.from; $('rfTo').value = r.to;
+    }
+    $('rfBadge').textContent = r.drawing ? 'RIFANDO…' : r.open ? 'ABIERTA' : 'CERRADA';
+    $('rfBadge').classList.toggle('live', r.open || !!r.drawing);
+    $('rfStats').textContent = `${r.participants.length} de ${total} balotas tomadas (del ${r.from} al ${r.to}).`;
+    $('rfOpen').disabled = r.open; $('rfCloseBtn').disabled = !r.open;
+    $('rfDraw').disabled = !!r.drawing || !r.participants.length;
+    $('rfWinners').innerHTML = r.draws.length
+      ? r.draws.map((d) => `<li>🏆 Balota <b>${d.number}</b> — ${esc(d.name)}${d.prize ? ' · ' + esc(d.prize) : ''}</li>`).join('')
+      : '<li class="hint">Todavía no se ha rifado.</li>';
+    const q = $('rfFilter').value.trim().toLowerCase();
+    const won = new Set(r.draws.map((d) => d.number));
+    $('rfRows').innerHTML = r.participants
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || String(p.number) === q)
+      .map((p) => `<tr><td><b>${p.number}</b>${won.has(p.number) ? ' 🏆' : ''}</td>
+        <td><span class="dot ${p.online ? 'on' : ''}"></span>${esc(p.name)}</td>
+        <td><button class="small danger" data-n="${p.number}">Liberar</button></td></tr>`).join('')
+      || '<tr><td colspan="3" class="hint">Nadie ha escogido balota todavía.</td></tr>';
+  }
+
   // ───────── Jugadores / ajustes ─────────
   $('playerFilter').addEventListener('input', () => renderPlayers());
   $('playerRows').addEventListener('click', (e) => {
@@ -450,6 +500,7 @@
 
     renderGame();
     renderWarmup();
+    renderRaffle();
     renderSongs();
     if (tab === 'jugadores') renderPlayers();
     renderSettings();

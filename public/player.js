@@ -53,6 +53,7 @@
   }
   function show() {
     if (!game) return view('loading');
+    renderRaffle();
     document.querySelectorAll('[data-ev="header"]').forEach((el) => (el.textContent = game.gameHeader || ''));
     document.querySelectorAll('[data-ev="brand"]').forEach((el) => (el.textContent = game.brand || ''));
     document.querySelectorAll('[data-ev="title"]').forEach((el) => (el.textContent = game.eventTitle || ''));
@@ -156,8 +157,11 @@
 
   const introEls = { sing: $('introSing'), count: $('introCount'), title: $('introTitle'), lyrics: $('introLyrics'), num: $('introNum') };
 
+  const drawEls = { box: $('drawOverlay'), label: $('drawLabel'), num: $('drawNum'), who: $('drawWho') };
+
   function tick() {
     requestAnimationFrame(tick);
+    if (game?.raffle) RaffleDraw.update(drawEls, game.raffle, now(), me?.raffleNumber ?? null);
     if (game?.intro && game.phase !== 'playing' && me) return Intro.update(introEls, game.intro, now());
     if (!game || game.phase !== 'playing') return;
     const cur = game.current;
@@ -216,6 +220,99 @@
     });
   });
   $('celebrateClose').addEventListener('click', () => $('celebrate').classList.add('hidden'));
+
+  // ── Rifa ──
+  let rPaidOk = false;   // ya marcó "YA PAGUÉ MI CUOTA" y presionó Seguir
+  let rPanelOpen = false;
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** Tarjeta de la rifa dentro de cada vista (entrada, espera y juego). */
+  function raffleCardHtml(r, mine, compact) {
+    const prize = r.prize ? `<div class="rc-prize">Premio: <b>${esc(r.prize)}</b></div>` : '';
+    if (compact) {
+      if (mine !== null) return `<span>🎟 Tu balota de la rifa: <b class="rc-num">${mine}</b></span>`;
+      return `<span>🎟 ¡Hay rifa!</span><button class="primary small" data-open-raffle>Participar</button>`;
+    }
+    if (mine !== null)
+      return `<div class="rc-title">🎟 Tu balota de la rifa</div><div class="ball rc-ball">${mine}</div>${prize}<div class="hint">¡Mucha suerte! Se rifa cuando el animador lo diga.</div>`;
+    if (!me)
+      return `<div class="rc-title">🎟 ¡Hay rifa!</div>${prize}<div class="hint">Escribe tu nombre y entra para escoger tu balota.</div>`;
+    return `<div class="rc-title">🎟 ¡Hay rifa!</div>${prize}<button class="primary bigbtn" data-open-raffle>Participar en la rifa</button>`;
+  }
+
+  function renderRaffle() {
+    const r = game?.raffle;
+    const mine = me?.raffleNumber ?? null;
+    const showCard = !!r && (r.open || mine !== null);
+    document.querySelectorAll('[data-raffle]').forEach((el) => {
+      el.classList.toggle('hidden', !showCard);
+      if (!showCard) return;
+      const html = raffleCardHtml(r, mine, el.classList.contains('compact'));
+      if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+    });
+    if (!rPanelOpen || !r) return;
+
+    $('rafflePrize').textContent = r.prize ? `Premio: ${r.prize}` : '';
+    $('rafflePrize').classList.toggle('hidden', !r.prize);
+    const step = mine !== null ? 'Mine' : !r.open ? 'Closed' : !rPaidOk ? 'Pay' : 'Pick';
+    for (const s of ['Mine', 'Closed', 'Pay', 'Pick']) $('rStep' + s).classList.toggle('hidden', s !== step);
+    if (step === 'Mine') $('rMyNum').textContent = mine;
+    if (step === 'Pick') renderGrid(r);
+  }
+
+  function renderGrid(r) {
+    const taken = new Set(r.taken);
+    const total = r.to - r.from + 1;
+    $('rFree').textContent = `${total - taken.size} libres de ${total}`;
+    const g = $('rGrid');
+    const sig = `${r.from}-${r.to}|${r.taken.join(',')}`;
+    if (g.dataset.sig === sig) return;
+    g.dataset.sig = sig;
+    let html = '';
+    for (let n = r.from; n <= r.to; n++) {
+      const t = taken.has(n);
+      html += `<button class="ball${t ? ' taken' : ''}" data-n="${n}" ${t ? 'disabled' : ''}>${n}</button>`;
+    }
+    g.innerHTML = html;
+  }
+
+  function pickBall(data) {
+    $('rMsg').textContent = '';
+    socket.timeout(10000).emit('raffle:pick', { ...data, paid: true }, (err, r) => {
+      if (err) return ($('rMsg').textContent = 'No hubo respuesta, intenta de nuevo.');
+      if (r.me) setMe(r.me);
+      if (!r.ok) return ($('rMsg').textContent = r.error || 'No se pudo.');
+      toast(`🎟 ¡Listo! Tu balota es la ${r.number}`);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-open-raffle]')) return;
+    rPanelOpen = true;
+    $('rMsg').textContent = '';
+    $('rafflePanel').classList.remove('hidden');
+    renderRaffle();
+  });
+  $('raffleClose').addEventListener('click', () => {
+    rPanelOpen = false;
+    $('rafflePanel').classList.add('hidden');
+  });
+  $('rPaid').addEventListener('change', (e) => ($('rNext').disabled = !e.target.checked));
+  $('rNext').addEventListener('click', () => {
+    if (!$('rPaid').checked) return;
+    rPaidOk = true;
+    renderRaffle();
+  });
+  $('rRandom').addEventListener('click', () => {
+    if (confirm('¿Te asignamos una balota al azar?')) pickBall({ random: true });
+  });
+  $('rGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-n]');
+    if (!b || b.disabled) return;
+    if (confirm(`¿Te quedas con la balota ${b.dataset.n}?`)) pickBall({ number: Number(b.dataset.n) });
+  });
+  $('drawClose').addEventListener('click', () => RaffleDraw.dismiss());
 
   // ── Utilidades ──
   let toastTimer;

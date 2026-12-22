@@ -53,7 +53,16 @@
         <b>🏆 Ganadores</b>
         <ol id="winners"></ol>
       </div>
+      <div id="raffleSide" class="hidden">
+        <b>🎟 Rifa</b> <span id="raffleInfo"></span>
+        <ol id="raffleWinners"></ol>
+      </div>
     </div>
+  </div>
+  <div id="drawOverlay" class="celebrate draw hidden">
+    <p id="drawLabel" class="count-label"></p>
+    <div id="drawNum" class="ball huge"></div>
+    <p id="drawWho" class="draw-who"></p>
   </div>
   <div id="celebrate" class="celebrate hidden">
     <h2>¡BINGO!</h2>
@@ -61,6 +70,7 @@
   </div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/intro.js"></script>
+  <script src="/raffle.js"></script>
   <script src="/pantalla.js"></script>
 </body>
 </html>

@@ -72,6 +72,15 @@ El día del evento, en la pestaña **Juego**:
 
 El título del evento y el mensaje de bienvenida se cambian en **Ajustes**.
 
+## Rifa
+
+En **/admin → Rifa** pones el premio y el rango de balotas (por ejemplo del 1 al 50) y presionas **Abrir rifa**.
+
+- En los celulares aparece el botón **🎟 Rifa**. La persona marca **YA PAGUÉ MI CUOTA**, presiona **Seguir** y escoge una balota libre o toca **🎲 Escoger al azar**. Es una balota por persona y nadie puede tomar una que ya está ocupada.
+- La casilla es solo una declaración: verifica el pago antes de entregar el premio. Desde el panel puedes **liberar** la balota de alguien.
+- **🎉 Rifar ahora** cierra la inscripción. En los celulares y en la pantalla los números giran 6 segundos y sale la balota ganadora con el nombre; a quien ganó le aparece "¡GANASTE!".
+- Puedes rifar varias veces (cambia el premio antes de cada una) y nunca se repite ganador. **Reiniciar rifa** borra todas las balotas.
+
 ## Durante el juego
 
 1. Conecta el computador del panel al parlante. Abre `/pantalla` en el proyector.
