@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d0b2e">
+  <title>Bingos y más bingos para los vecinitos</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="player">
+  <main>
+    <section class="view center">
+      <p class="brand">Bingo y Pachanga</p>
+      <h1 class="logo">🎵 Bingos y más bingos <span>para los vecinitos</span></h1>
+      <p id="msg">Escoge tu bingo:</p>
+      <ul id="list" class="biglist"></ul>
+    </section>
+  </main>
+  <script>
+    fetch('/api/bingos').then((r) => r.json()).then((list) => {
+      const ul = document.getElementById('list');
+      if (!list.length) { document.getElementById('msg').textContent = 'Todavía no hay bingos abiertos.'; return; }
+      if (location.pathname.startsWith('/b/')) document.getElementById('msg').textContent = 'Ese bingo no existe. Escoge uno de estos:';
+      const wantScreen = location.pathname === '/pantalla';
+      for (const b of list) {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = `/b/${encodeURIComponent(b.slug)}` + (wantScreen ? '/pantalla' : '');
+        a.textContent = b.name;
+        const s = document.createElement('small');
+        s.textContent = b.phase === 'playing' ? '🎶 Jugando ahora' : 'Preparando';
+        a.appendChild(s);
+        li.appendChild(a);
+        ul.appendChild(li);
+      }
+    }).catch(() => { document.getElementById('msg').textContent = 'No se pudo cargar la lista. Recarga la página.'; });
+  </script>
+</body>
+</html>

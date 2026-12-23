@@ -1,6 +1,6 @@
 'use strict';
 // Simula N jugadores conectados a la vez y mide cuánto tarda cada canción en llegarles.
-// Uso:  N=250 URL=http://localhost:3000 ADMIN_PASSWORD=bingo node scripts/loadtest.js
+// Uso:  N=250 URL=http://localhost:3000 ADMIN_PASSWORD=bingo [SLUG=torre-4] node scripts/loadtest.js
 // ⚠️ Termina la partida en curso y agrega canciones de prueba: úsalo contra un servidor de pruebas.
 const { io } = require('socket.io-client');
 
@@ -12,7 +12,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (arr, p) => arr.length ? [...arr].sort((a, b) => a - b)[Math.min(arr.length - 1, Math.floor(arr.length * p))] : NaN;
 
 async function main() {
-  const admin = io(URL + '/admin', { auth: { password: PW }, transports: ['websocket'] });
+  const SLUG = process.env.SLUG || (await (await fetch(URL + '/api/bingos')).json())[0]?.slug;
+  if (!SLUG) throw new Error('No hay bingos en el servidor');
+  console.log('Bingo de prueba: /b/' + SLUG);
+  const admin = io(URL + '/admin/' + SLUG, { auth: { password: PW }, transports: ['websocket'] });
   let adminState = null;
   admin.on('state', (s) => (adminState = s));
   await new Promise((res, rej) => { admin.once('connect', res); admin.once('connect_error', rej); });
@@ -32,7 +35,7 @@ async function main() {
   const t0 = Date.now();
   await Promise.all(Array.from({ length: N }, async (_, i) => {
     await sleep(Math.random() * 3000);
-    const s = io(URL, { reconnection: true, forceNew: true });
+    const s = io(URL + '/b/' + SLUG, { reconnection: true, forceNew: true });
     const bot = { i, s, me: null, seen: new Map(), disconnects: 0 };
     bots.push(bot);
     s.on('disconnect', () => bot.disconnects++);

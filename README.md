@@ -8,9 +8,21 @@ Probado con **250 jugadores simulados**: todos recibieron cada canción, con una
 
 | Página | Para quién |
 |---|---|
-| `/` | Jugadores (celular). Escriben su nombre y reciben su cartón. |
-| `/admin` | Animador. Controla la música, las figuras y ve los ganadores. Pide contraseña. |
-| `/pantalla` | Para el proyector/TV: QR para entrar, número de canción, cuenta regresiva, figura y ganadores. |
+| `/b/<bingo>` (ej. `/b/torre-4`) | Jugadores (celular). Escriben su nombre y reciben su cartón. |
+| `/b/<bingo>/pantalla` | Para el proyector/TV: QR para entrar, número de canción, cuenta regresiva, figura y ganadores. |
+| `/admin` | Animadores. Eligen el bingo y controlan música, figuras, previa, rifa y ganadores. Pide contraseña. |
+| `/` | Lista de bingos para escoger (si hay uno solo, entra directo). |
+
+## Varios bingos al mismo tiempo
+
+En **/admin → 🗂 Bingos** se crean bingos independientes. Por ejemplo, uno por torre, todos jugando a la vez. Cada uno tiene su propio link y QR, sus jugadores, canciones, textos, previa, rifa y pantalla; lo que pasa en uno nunca llega a los otros.
+
+- **Crear**: pon el nombre y elige si empieza vacío o como **copia** de otro bingo. La copia trae canciones, textos, previa y la configuración de la rifa, pero no los jugadores ni las balotas. El título y la franja de arriba toman el nombre nuevo.
+- **Contraseñas**: la contraseña principal (`ADMIN_PASSWORD`) entra a todos y es la única que puede crear, renombrar o borrar bingos. Cada bingo puede tener además su **contraseña propia** para el animador de esa torre, que solo le deja ver y manejar ese bingo.
+- **Borrar** pide escribir BORRAR. Los celulares conectados ven que el bingo terminó. Se guarda una copia `.bak` en `data/rooms/` por si fue un error.
+- Arriba del panel está el selector **Bingo:** para cambiar de uno a otro. Se pueden tener varios paneles abiertos, uno por bingo, cada uno en su computador y con su parlante.
+
+Probado con **dos bingos simultáneos de 200 personas cada uno** (400 en total): sin desconexiones y cada canción llegó en máximo 13 ms.
 
 ## Probarlo en tu computador
 
@@ -25,7 +37,8 @@ Para comprobar que aguanta la carga (usa un servidor de prueba, porque termina l
 
 ```bash
 # en otra terminal, con el servidor corriendo
-N=250 ADMIN_PASSWORD=bingo npm run loadtest
+N=250 ADMIN_PASSWORD=bingo npm run loadtest            # primer bingo
+N=200 ADMIN_PASSWORD=bingo SLUG=torre-4 npm run loadtest  # un bingo en particular
 ```
 
 ## Publicarlo en internet (para el evento)
@@ -38,7 +51,7 @@ Necesitas un hosting que acepte WebSockets. Lo más simple es **Render** o **Rai
    - Start command: `npm start`
 3. Variables de entorno:
    - `ADMIN_PASSWORD` = una contraseña tuya (**obligatorio**, si no cualquiera entra al panel con `bingo`).
-4. Comparte el link (o el QR de `/pantalla`).
+4. Comparte el link de cada bingo (o el QR de su pantalla).
 
 > ⚠️ El plan gratis de Render "se duerme" después de 15 minutos sin uso y además borra los datos guardados cada vez que el servidor se reinicia o se vuelve a publicar. Para el día del evento conviene el plan pagado más barato (~US$7 el mes, se puede cancelar después), o al menos abrir la página unos minutos antes y **no** volver a publicar durante el juego.
 
@@ -46,8 +59,10 @@ Variables opcionales:
 
 - `PUBLIC_URL`: link público exacto para el QR (si el hosting usa otro dominio).
 - `PORT`: puerto (el hosting lo define solo).
-- `DATA_FILE`: dónde se guarda el estado (por defecto `data/state.json`).
-- `MAX_PLAYERS`: tope de inscritos (por defecto 1000).
+- `DATA_DIR`: carpeta donde se guardan los bingos (por defecto `data/`; cada bingo en `data/rooms/<bingo>.json`).
+- `MAX_PLAYERS`: tope de inscritos por bingo (por defecto 1000).
+
+> ⚠️ **Bingos creados desde el panel en Render**: el disco de Render se borra en cada reinicio o nueva publicación, así que los bingos creados en el panel desaparecerían. Para conservarlos, agrega un **Disk** en Render (montado por ejemplo en `/var/data`) y pon `DATA_DIR=/var/data`. Si no, el servidor vuelve a arrancar solo con el bingo de `seed.json` (`npm run seed -- torre-4` genera ese archivo desde un bingo guardado).
 
 ## Cómo cargar las canciones
 

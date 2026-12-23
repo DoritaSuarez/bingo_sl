@@ -2,7 +2,10 @@
   const $ = (id) => document.getElementById(id);
   const CIRC = 282.7;
   let game = null, offset = 0;
-  const socket = io();
+  const SLUG = decodeURIComponent(location.pathname.split('/')[2] || '');
+  const socket = io('/b/' + SLUG);
+  socket.on('connect_error', (err) => { if (err.message === 'Invalid namespace') location.href = '/'; });
+  document.querySelector('.join img').src = `/b/${SLUG}/qr.svg`;
 
   socket.on('connect', () => socket.emit('screen'));
   socket.on('online', (n) => ($('online').textContent = n));
@@ -16,7 +19,7 @@
     celebrateTimer = setTimeout(() => $('celebrate').classList.add('hidden'), 7000);
   });
 
-  fetch('/config.json').then((r) => r.json()).then((c) => ($('joinUrl').textContent = c.joinUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))).catch(() => {});
+  fetch(`/b/${SLUG}/config.json`).then((r) => r.json()).then((c) => ($('joinUrl').textContent = c.joinUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))).catch(() => {});
 
   function cells(g) {
     if (g.pattern === 'full') return Array(25).fill(true);

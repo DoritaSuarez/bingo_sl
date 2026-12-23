@@ -137,7 +137,7 @@ label.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12
 label.check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .warn { background: #ffcc3322; border: 1px solid var(--accent); padding: 8px 12px; border-radius: 10px; margin: 8px 0; }
 
-/* ── Marca (Salitre Living) ── */
+/* ── Marca (texto grande de arriba, editable en Ajustes) ── */
 .brand { margin: 0 0 4px; text-align: center; font-weight: 900; line-height: 1.05; letter-spacing: 1px; font-size: clamp(38px, 12vw, 64px);
   background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand.small { font-size: 22px; margin-bottom: 8px; }
@@ -202,6 +202,21 @@ body.screen .welcome { font-size: 2.8vh; max-width: 60vw; }
 .ball.huge { width: min(60vw, 42vh); font-size: min(26vw, 18vh); background: var(--accent); margin: 16px auto; }
 .celebrate.draw.win { background: radial-gradient(circle, #ff4f8bdd, #000e 70%); }
 .draw-who { font-size: clamp(20px, 6vw, 5vh); font-weight: 800; margin: 6px 0 18px; }
+
+/* ── Varios bingos ── */
+.roompick { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.roompick select { padding: 6px 10px; font-weight: 700; max-width: 260px; }
+#roomRows tr.current { background: #ffcc3314; }
+#roomRows td { padding: 8px 6px; }
+#roomRows button { margin: 2px 0; }
+#roomRows td.links a { color: var(--accent); font-weight: 700; word-break: break-all; }
+#roomRows td.links div { margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+body.no-room #phaseBadge, body.no-room #stats, body.no-room #screenLink, body.no-room #playerLink, body.no-room .side .join { display: none; }
+.biglist { list-style: none; padding: 0; margin: 18px 0; display: flex; flex-direction: column; gap: 12px; }
+.biglist a { display: block; padding: 18px; border-radius: var(--radius); background: var(--panel); border: 2px solid var(--line);
+  color: var(--text); text-decoration: none; font-size: 20px; font-weight: 800; text-align: center; }
+.biglist a:hover, .biglist a:focus { border-color: var(--accent); }
+.biglist small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; margin-top: 4px; }
 
 /* ── Pantalla ── */
 body.screen { overflow: hidden; height: 100vh; }

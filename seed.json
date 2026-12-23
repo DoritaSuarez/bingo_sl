@@ -639,7 +639,7 @@
    false,
    false
   ],
-  "eventTitle": "Bingo Novena · Día 7 · Torre 4",
+  "eventTitle": "Bingos con tu familia, amigos y vecinitos",
   "welcome": "Gracias, vecinos, por participar de esta actividad. Esperamos que la lechona y la novena hayan sido de tu agrado… ¡Vamos por esos premios! Aquí te traemos el Bingo Musical 🎶",
   "countdownSeconds": 5,
   "warmup": {
@@ -726,6 +726,11 @@
      "text": "Tus piernas estan llenas de gaitas y pregones"
     }
    ]
-  }
+  },
+  "brand": "Bingo y Pachanga"
+ },
+ "meta": {
+  "name": "Bingos con tu familia, amigos y vecinitos",
+  "slug": "torre-4"
  }
 }

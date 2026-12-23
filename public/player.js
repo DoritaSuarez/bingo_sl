@@ -1,6 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = 'bingoMusicalToken';
+  // El bingo sale del link: /b/<slug>
+  const SLUG = decodeURIComponent(location.pathname.split('/')[2] || '');
+  const TOKEN_KEY = 'bingoMusicalToken:' + SLUG;
   const store = {
     get() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
     set(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} },
@@ -13,7 +15,10 @@
   let cardSig = '';
   const now = () => Date.now() + offset;
 
-  const socket = io();
+  const socket = io('/b/' + SLUG);
+  // Si el bingo no existe (o lo borraron) se vuelve a la lista de bingos
+  socket.on('connect_error', (err) => { if (err.message === 'Invalid namespace') location.href = '/'; });
+  socket.on('room:deleted', () => { alert('Este bingo terminó.'); location.href = '/'; });
 
   // ── Conexión ──
   socket.on('connect', () => {

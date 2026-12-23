@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bingo Musical · Panel</title>
+  <title>Bingos y más bingos · Panel</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="admin">
@@ -18,12 +18,15 @@
 
   <div id="app" class="hidden">
     <header class="topbar">
-      <b>🎵 Bingo Musical</b>
+      <b>🎵 Bingos y más bingos para los vecinitos</b>
+      <label class="roompick">Bingo: <select id="roomSelect"></select></label>
       <span id="phaseBadge" class="badge"></span>
       <span id="stats"></span>
-      <a href="/pantalla" target="_blank" rel="noopener">Abrir pantalla para proyectar ↗</a>
+      <a id="screenLink" href="#" target="_blank" rel="noopener">Pantalla para proyectar ↗</a>
+      <a id="playerLink" href="#" target="_blank" rel="noopener">Vista del jugador ↗</a>
     </header>
     <nav class="tabs">
+      <button data-tab="bingos">🗂 Bingos</button>
       <button data-tab="juego" class="active">Juego</button>
       <button data-tab="previa">Previa</button>
       <button data-tab="rifa">Rifa</button>
@@ -34,6 +37,31 @@
 
     <div class="layout">
       <div class="main">
+        <!-- ───── Bingos ───── -->
+        <section id="t-bingos" class="tab hidden">
+          <div class="box">
+            <h3>Bingos</h3>
+            <p class="hint">Cada bingo es independiente: su propio link y QR, jugadores, canciones, textos, previa, rifa y pantalla. Pueden jugarse al mismo tiempo.</p>
+            <table>
+              <thead><tr><th>Bingo</th><th>Links</th><th>Jugadores</th><th>Estado</th><th></th></tr></thead>
+              <tbody id="roomRows"></tbody>
+            </table>
+          </div>
+          <div class="box" id="createBox">
+            <h3>Crear bingo nuevo</h3>
+            <label class="field">Nombre <input id="newName" placeholder="Ej: Torre 5 - Novenitas 2026"></label>
+            <label class="field">Empezar con
+              <select id="newCopy"><option value="">Un bingo vacío</option></select>
+            </label>
+            <p class="hint">Si copias un bingo, se copian sus canciones, textos, previa y la configuración de la rifa (no los jugadores ni las balotas).</p>
+            <label class="field">Contraseña propia para su animador (opcional)
+              <input id="newPw" placeholder="Vacía = solo entra la contraseña principal">
+            </label>
+            <button id="newBtn" class="primary">Crear bingo</button>
+          </div>
+          <p id="roleHint" class="hint"></p>
+        </section>
+
         <!-- ───── Juego ───── -->
         <section id="t-juego" class="tab">
           <div id="setupBox">
@@ -218,13 +246,13 @@
         <!-- ───── Ajustes ───── -->
         <section id="t-ajustes" class="tab hidden">
           <label class="field">Nombre grande (arriba de todo)
-            <input id="setBrand" placeholder="Salitre Living">
+            <input id="setBrand" placeholder="Bingo y Pachanga">
           </label>
           <label class="field">Franja fija arriba durante el juego (celulares)
             <input id="setHeader" placeholder="Torre 4 - Novenitas 2026 - SL">
           </label>
           <label class="field">Título del evento
-            <input id="setTitle" placeholder="Bingo Novena · Día 7 · Torre 4">
+            <input id="setTitle" placeholder="Bingos con tu familia, amigos y vecinitos">
           </label>
           <label class="field" style="max-width:600px">Mensaje de bienvenida (celulares y pantalla, antes de empezar)
             <textarea id="setWelcome" rows="4"></textarea>
@@ -249,7 +277,7 @@
           <label class="check" style="margin:0">Volumen <input type="range" id="vol" min="0" max="100" value="100" style="flex:1"></label>
         </div>
         <div class="join">
-          <img src="/qr.svg" alt="Código QR para entrar al bingo">
+          <img id="adminQr" alt="Código QR para entrar al bingo">
           <div id="joinUrl"></div>
         </div>
       </aside>

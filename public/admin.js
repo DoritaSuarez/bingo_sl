@@ -2,9 +2,14 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const PW_KEY = 'bingoAdminPw';
+  const ROOM_KEY = 'bingoAdminRoom';
 
-  let socket = null;
-  let S = null; // último estado del servidor
+  let password = null;
+  let masterSock = null; // listado de bingos (/admin)
+  let socket = null;     // el bingo elegido (/admin/<slug>)
+  let R = null;          // { role, rooms }
+  let current = null;    // slug del bingo elegido
+  let S = null; // último estado del bingo elegido
   let songsSig = '';
   let lastWinners = null;
   let tab = 'juego';
@@ -13,31 +18,75 @@
   $('loginForm').addEventListener('submit', (e) => { e.preventDefault(); connect($('pw').value); });
   try { const pw = sessionStorage.getItem(PW_KEY); if (pw) connect(pw); } catch {}
 
+  function showLogin(msg) {
+    try { sessionStorage.removeItem(PW_KEY); } catch {}
+    $('login').classList.remove('hidden');
+    $('app').classList.add('hidden');
+    $('loginErr').textContent = msg || '';
+  }
+
   function connect(pw) {
+    if (masterSock) masterSock.disconnect();
     if (socket) socket.disconnect();
+    password = pw;
     $('loginErr').textContent = 'Conectando…';
-    socket = io('/admin', { auth: { password: pw } });
-    socket.on('connect', () => {
+    masterSock = io('/admin', { auth: { password: pw } });
+    masterSock.on('connect', () => {
       try { sessionStorage.setItem(PW_KEY, pw); } catch {}
       $('loginErr').textContent = '';
       $('login').classList.add('hidden');
       $('app').classList.remove('hidden');
     });
-    socket.on('connect_error', (err) => {
-      if (err.message === 'Contraseña incorrecta') {
-        socket.disconnect();
-        try { sessionStorage.removeItem(PW_KEY); } catch {}
-        $('login').classList.remove('hidden');
-        $('app').classList.add('hidden');
-        $('loginErr').textContent = err.message;
-      }
+    masterSock.on('connect_error', (err) => {
+      if (err.message === 'Contraseña incorrecta') { masterSock.disconnect(); showLogin(err.message); }
     });
-    socket.on('disconnect', () => toast('Conexión perdida con el servidor, reconectando…'));
-    socket.on('state', (s) => { S = s; adminOffset = s.serverNow - Date.now(); render(); });
+    masterSock.on('disconnect', (reason) => { if (reason !== 'io client disconnect') toast('Conexión perdida con el servidor, reconectando…'); });
+    masterSock.on('rooms', (data) => {
+      R = data;
+      const slugs = R.rooms.map((r) => r.slug);
+      if (!current || !slugs.includes(current)) {
+        let saved = null;
+        try { saved = localStorage.getItem(ROOM_KEY); } catch {}
+        selectRoom(slugs.includes(saved) ? saved : slugs[0] || null);
+      }
+      renderRooms();
+    });
+  }
+
+  /** Cambia el panel al bingo indicado (o a ninguno). */
+  function selectRoom(slug) {
+    if (socket) { socket.disconnect(); socket = null; }
+    stopAudio();
+    current = slug;
+    S = null; songsSig = ''; lastWinners = null;
+    warmSig = ''; rfSig = ''; preview = null; syncing = null;
+    $('syncBox').classList.add('hidden'); $('wPreview').classList.add('hidden');
+    try { if (slug) localStorage.setItem(ROOM_KEY, slug); } catch {}
+    document.body.classList.toggle('no-room', !slug);
+    if (!slug) { setTab('bingos'); renderRooms(); return; }
+
+    $('screenLink').href = `/b/${slug}/pantalla`;
+    $('playerLink').href = `/b/${slug}`;
+    $('adminQr').src = `/b/${slug}/qr.svg`;
+    $('joinUrl').textContent = '';
+    fetch(`/b/${slug}/config.json`).then((r) => r.json()).then((c) => ($('joinUrl').textContent = c.joinUrl)).catch(() => {});
+
+    socket = io('/admin/' + slug, { auth: { password } });
+    socket.on('connect_error', (err) => {
+      if (err.message === 'Contraseña incorrecta') toast('⚠️ Esta contraseña no sirve para este bingo');
+    });
+    socket.on('disconnect', (reason) => { if (reason !== 'io client disconnect') toast('Conexión perdida con el servidor, reconectando…'); });
+    socket.on('state', (s) => {
+      if (s.slug !== current) return;
+      S = s; adminOffset = s.serverNow - Date.now(); render();
+    });
+    if (tab === 'bingos' && R?.role !== 'master') setTab('juego');
+    renderRooms();
   }
 
   function call(ev, data) {
     return new Promise((resolve) => {
+      if (!socket) { toast('⚠️ Primero elige un bingo'); return resolve({ ok: false }); }
       socket.timeout(30000).emit(ev, data || {}, (err, r) => {
         if (err) r = { ok: false, error: 'El servidor no respondió' };
         if (!r.ok) toast('⚠️ ' + (r.error || 'Error'));
@@ -45,14 +94,106 @@
       });
     });
   }
+  function mcall(ev, data) {
+    return new Promise((resolve) => {
+      masterSock.timeout(15000).emit(ev, data || {}, (err, r) => {
+        if (err) r = { ok: false, error: 'El servidor no respondió' };
+        if (!r.ok) toast('⚠️ ' + (r.error || 'Error'));
+        resolve(r);
+      });
+    });
+  }
+
+  // ───────── Bingos (listado, crear, duplicar, borrar) ─────────
+  $('roomSelect').addEventListener('change', (e) => selectRoom(e.target.value));
+
+  function renderRooms() {
+    if (!R) return;
+    const isMasterRole = R.role === 'master';
+    // Selector de arriba
+    const sel = $('roomSelect');
+    const opts = R.rooms.map((r) => `<option value="${esc(r.slug)}">${esc(r.name)}</option>`).join('');
+    if (sel.dataset.sig !== opts) { sel.dataset.sig = opts; sel.innerHTML = opts || '<option value="">(no hay bingos)</option>'; }
+    sel.value = current || '';
+    document.querySelector('.tabs [data-tab="bingos"]').classList.toggle('hidden', !isMasterRole && R.rooms.length < 2);
+    $('createBox').classList.toggle('hidden', !isMasterRole);
+    $('roleHint').textContent = isMasterRole ? '' : 'Entraste con la contraseña de un bingo: solo ves ese bingo. Para crear o borrar bingos usa la contraseña principal.';
+
+    const copy = $('newCopy');
+    const copyOpts = '<option value="">Un bingo vacío</option>' + R.rooms.map((r) => `<option value="${esc(r.slug)}">Copia de: ${esc(r.name)}</option>`).join('');
+    if (copy.dataset.sig !== copyOpts) { const v = copy.value; copy.dataset.sig = copyOpts; copy.innerHTML = copyOpts; copy.value = v; }
+
+    const origin = location.origin;
+    $('roomRows').innerHTML = R.rooms.map((r) => `
+      <tr data-slug="${esc(r.slug)}" class="${r.slug === current ? 'current' : ''}">
+        <td><b>${esc(r.name)}</b>${r.hasPassword ? ' <span title="Tiene contraseña propia">🔒</span>' : ''}<div class="hint">${r.songs} canciones</div></td>
+        <td class="links"><a href="/b/${esc(r.slug)}" target="_blank" title="${esc(origin)}/b/${esc(r.slug)}">/b/${esc(r.slug)}</a>
+          <div><button class="small" data-a="copy">Copiar link</button> <a href="/b/${esc(r.slug)}/pantalla" target="_blank">pantalla ↗</a></div></td>
+        <td>${r.players} <span class="hint">(${r.online} conectados)</span></td>
+        <td><span class="badge ${r.phase === 'playing' ? 'live' : ''}">${r.phase === 'playing' ? 'EN JUEGO' : 'PREPARANDO'}</span>${r.raffleOpen ? ' <span class="badge live">RIFA</span>' : ''}</td>
+        <td style="white-space:nowrap">
+          <button class="small ${r.slug === current ? '' : 'primary'}" data-a="open">${r.slug === current ? 'Abierto' : 'Abrir'}</button>
+          ${isMasterRole ? `<button class="small" data-a="rename">Renombrar</button>
+          <button class="small" data-a="pw">Contraseña</button>
+          <button class="small" data-a="dup">Duplicar</button>
+          <button class="small danger" data-a="del">Borrar</button>` : ''}
+        </td>
+      </tr>`).join('') || '<tr><td colspan="5" class="hint">No hay bingos todavía. Crea uno abajo.</td></tr>';
+  }
+
+  $('roomRows').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-a]');
+    const slug = e.target.closest('tr')?.dataset.slug;
+    if (!b || !slug) return;
+    const room = R.rooms.find((r) => r.slug === slug);
+    if (b.dataset.a === 'open') { selectRoom(slug); setTab('juego'); }
+    if (b.dataset.a === 'copy') {
+      const url = (await fetch(`/b/${slug}/config.json`).then((x) => x.json()).catch(() => null))?.joinUrl || `${location.origin}/b/${slug}`;
+      try { await navigator.clipboard.writeText(url); toast('📋 Copiado: ' + url); } catch { prompt('Copia este link:', url); }
+    }
+    if (b.dataset.a === 'rename') {
+      const name = prompt('Nuevo nombre del bingo:', room.name);
+      if (name && name.trim()) mcall('room:update', { slug, name });
+    }
+    if (b.dataset.a === 'pw') {
+      const pw = prompt(`Contraseña propia para el animador de "${room.name}".\nDéjala vacía para quitarla (solo entraría la contraseña principal).`, '');
+      if (pw !== null) { const r = await mcall('room:update', { slug, password: pw }); if (r.ok) toast(pw ? '🔒 Contraseña guardada' : 'Contraseña quitada'); }
+    }
+    if (b.dataset.a === 'dup') {
+      $('newCopy').value = slug;
+      $('newName').value = room.name + ' (copia)';
+      $('newName').focus();
+    }
+    if (b.dataset.a === 'del') {
+      const typed = prompt(`Esto borra el bingo "${room.name}" con sus jugadores, canciones y rifa.\nLos celulares conectados verán que terminó.\n\nEscribe BORRAR para confirmar:`);
+      if (typed === 'BORRAR') { const r = await mcall('room:delete', { slug }); if (r.ok) toast('Bingo borrado'); }
+    }
+  });
+
+  $('newBtn').addEventListener('click', async () => {
+    const name = $('newName').value.trim();
+    if (!name) return toast('Escribe el nombre del bingo');
+    $('newBtn').disabled = true;
+    const r = await mcall('room:create', { name, copyFrom: $('newCopy').value || null, password: $('newPw').value });
+    $('newBtn').disabled = false;
+    if (!r.ok) return;
+    $('newName').value = ''; $('newPw').value = ''; $('newCopy').value = '';
+    toast(`✔ Bingo creado: /b/${r.slug}`);
+    selectRoom(r.slug);
+    setTab('ajustes');
+  });
 
   // ───────── Pestañas ─────────
+  function setTab(name) {
+    tab = name;
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x.dataset.tab === name));
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 't-' + name));
+    render();
+  }
   document.querySelectorAll('.tabs button').forEach((b) =>
     b.addEventListener('click', () => {
-      tab = b.dataset.tab;
-      document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
-      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 't-' + tab));
-      render();
+      if (b.dataset.tab !== 'bingos' && !current) return toast('Primero crea o elige un bingo');
+      setTab(b.dataset.tab);
     })
   );
 
@@ -480,7 +621,6 @@
   $('setWelcome').addEventListener('change', (e) => call('settings:set', { welcome: e.target.value }));
   $('cdSecs').addEventListener('change', (e) => call('settings:set', { countdownSeconds: e.target.value }));
 
-  fetch('/config.json').then((r) => r.json()).then((c) => ($('joinUrl').textContent = c.joinUrl)).catch(() => {});
 
   // ───────── Render ─────────
   function render() {
