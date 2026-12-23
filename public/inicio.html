@@ -2,38 +2,104 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1d0b2e">
   <title>Bingos y más bingos para los vecinitos</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="player">
+  <div id="offline" class="banner hidden">Sin conexión… reconectando</div>
   <main>
-    <section class="view center">
+    <section class="view center" style="min-height:auto;padding-top:4vh">
       <p class="brand">Bingo y Pachanga</p>
       <h1 class="logo">🎵 Bingos y más bingos <span>para los vecinitos</span></h1>
-      <p id="msg">Escoge tu bingo:</p>
-      <ul id="list" class="biglist"></ul>
+
+      <form id="joinForm" class="hidden">
+        <p>Escribe tu nombre para entrar a los eventos:</p>
+        <input id="name" maxlength="30" placeholder="Tu nombre" autocomplete="given-name" required>
+        <button class="primary">Entrar</button>
+        <p id="joinErr" class="err"></p>
+      </form>
+
+      <div id="hello" class="hidden">
+        <p style="font-size:20px">¡Hola <b id="meName"></b>! 👋</p>
+        <p class="hint">Toca un evento para entrar. <a href="#" id="notMe">¿No eres tú?</a></p>
+      </div>
     </section>
+
+    <h2 class="sec-title">Eventos abiertos</h2>
+    <ul id="list" class="evlist"></ul>
+    <p id="empty" class="hint center-text hidden">Todavía no hay eventos abiertos. Deja esta página abierta: aparecerán aquí.</p>
   </main>
+
+  <script src="/socket.io/socket.io.js"></script>
   <script>
-    fetch('/api/bingos').then((r) => r.json()).then((list) => {
-      const ul = document.getElementById('list');
-      if (!list.length) { document.getElementById('msg').textContent = 'Todavía no hay bingos abiertos.'; return; }
-      if (location.pathname.startsWith('/b/')) document.getElementById('msg').textContent = 'Ese bingo no existe. Escoge uno de estos:';
-      const wantScreen = location.pathname === '/pantalla';
-      for (const b of list) {
-        const li = document.createElement('li');
-        const a = document.createElement('a');
-        a.href = `/b/${encodeURIComponent(b.slug)}` + (wantScreen ? '/pantalla' : '');
-        a.textContent = b.name;
-        const s = document.createElement('small');
-        s.textContent = b.phase === 'playing' ? '🎶 Jugando ahora' : 'Preparando';
-        a.appendChild(s);
-        li.appendChild(a);
-        ul.appendChild(li);
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const KEY = 'bingoToken';
+      const store = {
+        get() { try { return localStorage.getItem(KEY); } catch { return null; } },
+        set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch {} },
+      };
+      let me = null, events = [];
+      const ICON = { bingo: '🎵', rifa: '🎟', karaoke: '🎤' };
+      const LABEL = { bingo: 'Bingo', rifa: 'Rifa', karaoke: 'Karaoke' };
+
+      const socket = io('/lobby');
+      socket.on('connect', () => {
+        $('offline').classList.add('hidden');
+        const t = store.get();
+        if (!t) return render();
+        socket.emit('hello', { token: t }, (r) => { if (r?.ok) me = r.me; else store.set(null); render(); });
+      });
+      socket.on('disconnect', () => $('offline').classList.remove('hidden'));
+      socket.on('events', (list) => { events = list; render(); });
+
+      $('joinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('name').value.trim();
+        if (!name) return;
+        socket.timeout(10000).emit('register', { name }, (err, r) => {
+          if (err) return ($('joinErr').textContent = 'No hubo respuesta, intenta de nuevo.');
+          if (!r.ok) return ($('joinErr').textContent = r.error);
+          me = r.me; store.set(me.token); render();
+        });
+      });
+      $('notMe').addEventListener('click', (e) => { e.preventDefault(); if (confirm('¿Entrar con otro nombre?')) { store.set(null); me = null; render(); } });
+
+      function status(ev) {
+        if (ev.type === 'bingo') return ev.phase === 'playing' ? `🎶 Jugando ahora · canción ${ev.drawn}` : 'Preparando · entra y espera tu cartón';
+        if (ev.type === 'rifa') {
+          if (ev.drawing) return '🎉 ¡Rifando ahora!';
+          return (ev.prize ? `Premio: ${ev.prize} · ` : '') + (ev.raffleOpen ? `${ev.totalBalls - ev.taken} balotas libres` : 'Inscripción cerrada');
+        }
+        return ev.kNow ? `🎤 Cantando: ${ev.kNow}` : `${ev.kSongs} ${ev.kSongs === 1 ? 'canción' : 'canciones'} para cantar`;
       }
-    }).catch(() => { document.getElementById('msg').textContent = 'No se pudo cargar la lista. Recarga la página.'; });
+
+      function render() {
+        $('joinForm').classList.toggle('hidden', !!me);
+        $('hello').classList.toggle('hidden', !me);
+        if (me) $('meName').textContent = me.name;
+        const ul = $('list');
+        ul.innerHTML = '';
+        $('empty').classList.toggle('hidden', events.length > 0);
+        for (const ev of events) {
+          const li = document.createElement('li');
+          const a = document.createElement(me ? 'a' : 'div');
+          a.className = 'evcard t-' + ev.type + (me ? '' : ' locked');
+          if (me) a.href = '/b/' + encodeURIComponent(ev.slug);
+          const ic = document.createElement('span'); ic.className = 'evicon'; ic.textContent = ICON[ev.type];
+          const body = document.createElement('span'); body.className = 'evbody';
+          const k = document.createElement('small'); k.className = 'evkind'; k.textContent = LABEL[ev.type];
+          const n = document.createElement('b'); n.textContent = ev.name;
+          const s = document.createElement('small'); s.textContent = status(ev);
+          body.append(k, n, s);
+          a.append(ic, body);
+          li.appendChild(a);
+          ul.appendChild(li);
+        }
+      }
+    })();
   </script>
 </body>
 </html>

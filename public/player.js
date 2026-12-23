@@ -1,11 +1,23 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  // El bingo sale del link: /b/<slug>
+  // El evento sale del link: /b/<slug>
   const SLUG = decodeURIComponent(location.pathname.split('/')[2] || '');
-  const TOKEN_KEY = 'bingoMusicalToken:' + SLUG;
+  // Identidad única del vecino (la misma para todos los eventos)
+  const TOKEN_KEY = 'bingoToken';
   const store = {
-    get() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
+    get() {
+      try {
+        // Compatibilidad: la versión anterior guardaba un token por bingo
+        return localStorage.getItem(TOKEN_KEY) || localStorage.getItem('bingoMusicalToken:' + SLUG);
+      } catch { return null; }
+    },
     set(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} },
+  };
+
+  const LOGO = {
+    bingo: '🎵 Bingo <span>Musical</span>',
+    rifa: '🎟 <span>Rifa</span>',
+    karaoke: '🎤 <span>Karaoke</span>',
   };
 
   let token = store.get();
@@ -16,9 +28,9 @@
   const now = () => Date.now() + offset;
 
   const socket = io('/b/' + SLUG);
-  // Si el bingo no existe (o lo borraron) se vuelve a la lista de bingos
+  // Si el evento no existe (o lo borraron) se vuelve a la lista de eventos
   socket.on('connect_error', (err) => { if (err.message === 'Invalid namespace') location.href = '/'; });
-  socket.on('room:deleted', () => { alert('Este bingo terminó.'); location.href = '/'; });
+  socket.on('room:deleted', () => { alert('Este evento terminó.'); location.href = '/'; });
 
   // ── Conexión ──
   socket.on('connect', () => {
@@ -35,7 +47,7 @@
     offset = g.serverNow - Date.now();
     const prevN = game?.current?.n;
     game = g;
-    if (g.current && prevN !== undefined && g.current.n !== prevN) {
+    if (g.type === 'bingo' && g.current && prevN !== undefined && g.current.n !== prevN) {
       try { navigator.vibrate?.(120); } catch {}
     }
     show();
@@ -43,7 +55,7 @@
   socket.on('me', (m) => setMe(m));
   socket.on('marks', (marks) => { if (me) { me.marks = marks; renderCard(); } });
   socket.on('winner', (w) => toast(`🎉 ${w.name} cantó ${w.pattern}`));
-  socket.on('kicked', () => { token = null; store.set(null); me = null; show(); });
+  socket.on('kicked', () => { me = null; show(); });
 
   function setMe(m) {
     me = m;
@@ -53,30 +65,37 @@
   }
 
   // ── Vistas ──
+  const VIEWS = ['loading', 'closed', 'join', 'wait', 'intro', 'game', 'rifa', 'karaoke'];
   function view(name) {
-    for (const v of ['loading', 'join', 'wait', 'intro', 'game']) $('v-' + v).classList.toggle('hidden', v !== name);
+    for (const v of VIEWS) $('v-' + v).classList.toggle('hidden', v !== name);
+    $('backLink').classList.toggle('hidden', name === 'game');
+  }
+  function fillTexts() {
+    const set = (sel, v) => document.querySelectorAll(sel).forEach((el) => (el.textContent = v || ''));
+    set('[data-ev="header"]', game.gameHeader);
+    set('[data-ev="brand"]', game.brand);
+    set('[data-ev="title"]', game.eventTitle);
+    set('[data-ev="welcome"]', game.welcome);
+    set('[data-me="name"]', me?.name);
+    document.querySelectorAll('[data-ev="logo"]').forEach((el) => { if (el.innerHTML !== LOGO[game.type]) el.innerHTML = LOGO[game.type]; });
+    document.title = `${game.eventTitle || game.name} · Bingo y Pachanga`;
   }
   function show() {
     if (!game) return view('loading');
-    renderRaffle();
-    document.querySelectorAll('[data-ev="header"]').forEach((el) => (el.textContent = game.gameHeader || ''));
-    document.querySelectorAll('[data-ev="brand"]').forEach((el) => (el.textContent = game.brand || ''));
-    document.querySelectorAll('[data-ev="title"]').forEach((el) => (el.textContent = game.eventTitle || ''));
-    document.querySelectorAll('[data-ev="welcome"]').forEach((el) => (el.textContent = game.welcome || ''));
-    document.title = game.eventTitle ? `${game.eventTitle} · Bingo Musical` : 'Bingo Musical';
+    fillTexts();
+    if (!game.open) return view('closed');
     if (!me) return view('join');
+    if (game.type === 'rifa') { view('rifa'); return renderRaffle(); }
+    if (game.type === 'karaoke') return view('karaoke');
+    // Bingo
     if (game.intro && game.phase !== 'playing') return view('intro');
-    if (game.phase !== 'playing' || !me.card) {
-      $('waitName').textContent = me.name;
-      return view('wait');
-    }
+    if (game.phase !== 'playing' || !me.card) return view('wait');
     view('game');
-    $('meName').textContent = me.name;
     renderCard();
     renderStatus();
   }
 
-  // ── Unirse ──
+  // ── Unirse (solo si entró directo por el link del evento sin haber escrito su nombre) ──
   $('joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('name').value.trim();
@@ -93,7 +112,7 @@
     keepAwake();
   });
 
-  // ── Cartón ──
+  // ── Cartón del bingo ──
   function splitTitle(t) {
     const i = t.indexOf(' - ');
     return i > 0 ? [t.slice(0, i), t.slice(i + 3)] : [t, ''];
@@ -136,7 +155,6 @@
     keepAwake();
   });
 
-  // ── Estado de la canción ──
   function patternCells(g) {
     if (g.pattern === 'full') return Array(25).fill(true);
     if (g.pattern === 'corners') return Array.from({ length: 25 }, (_, i) => [0, 4, 20, 24].includes(i));
@@ -149,7 +167,6 @@
     mini.className = 'mini' + (g.pattern === 'line' ? ' line' : '');
     mini.innerHTML = patternCells(g).map((on) => `<i class="${on ? 'on' : ''}"></i>`).join('');
     $('patName').textContent = g.patternName + (g.pattern === 'line' ? ' (cualquiera)' : '');
-
     const rev = g.revealed;
     $('revealedBox').classList.toggle('hidden', !rev);
     if (rev) {
@@ -160,15 +177,30 @@
     }
   }
 
+  // ── Animaciones (cuenta regresiva, karaoke, sorteo de la rifa) ──
   const introEls = { sing: $('introSing'), count: $('introCount'), title: $('introTitle'), lyrics: $('introLyrics'), num: $('introNum') };
-
   const drawEls = { box: $('drawOverlay'), label: $('drawLabel'), num: $('drawNum'), who: $('drawWho') };
+
+  function tickKaraoke() {
+    const cur = game.karaoke?.current;
+    const title = cur ? `🎵 ${cur.title}` : '';
+    if ($('kTitle').textContent !== title) $('kTitle').textContent = title;
+    const el = $('kLyrics');
+    if (!cur) return Intro.renderLyrics(el, [], null, 'Espera la próxima canción 🎶');
+    const t = now();
+    if (!cur.playingAt) return Intro.renderLyrics(el, cur.lines.slice(0, 2), null, '¡Prepárate, vamos a cantar!');
+    if (cur.ended || t >= cur.endsAt) return Intro.renderLyrics(el, [], null, '¡Bien cantado! 👏');
+    if (!cur.lines.length) return Intro.renderLyrics(el, [], null, '🎶 ¡A cantar!');
+    Intro.renderLyrics(el, cur.lines, cur.start + (t - cur.playingAt) / 1000, '');
+  }
 
   function tick() {
     requestAnimationFrame(tick);
-    if (game?.raffle) RaffleDraw.update(drawEls, game.raffle, now(), me?.raffleNumber ?? null);
-    if (game?.intro && game.phase !== 'playing' && me) return Intro.update(introEls, game.intro, now());
-    if (!game || game.phase !== 'playing') return;
+    if (!game || !game.open) return;
+    if (game.type === 'rifa') return RaffleDraw.update(drawEls, game.raffle, now(), me?.raffleNumber ?? null);
+    if (game.type === 'karaoke') return me && tickKaraoke();
+    if (game.intro && game.phase !== 'playing' && me) return Intro.update(introEls, game.intro, now());
+    if (game.phase !== 'playing') return;
     const cur = game.current;
     let text, pct = 0, sub = '';
     if (!cur) {
@@ -227,43 +259,21 @@
   $('celebrateClose').addEventListener('click', () => $('celebrate').classList.add('hidden'));
 
   // ── Rifa ──
-  let rPaidOk = false;   // ya marcó "YA PAGUÉ MI CUOTA" y presionó Seguir
-  let rPanelOpen = false;
-
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-  /** Tarjeta de la rifa dentro de cada vista (entrada, espera y juego). */
-  function raffleCardHtml(r, mine, compact) {
-    const prize = r.prize ? `<div class="rc-prize">Premio: <b>${esc(r.prize)}</b></div>` : '';
-    if (compact) {
-      if (mine !== null) return `<span>🎟 Tu balota de la rifa: <b class="rc-num">${mine}</b></span>`;
-      return `<span>🎟 ¡Hay rifa!</span><button class="primary small" data-open-raffle>Participar</button>`;
-    }
-    if (mine !== null)
-      return `<div class="rc-title">🎟 Tu balota de la rifa</div><div class="ball rc-ball">${mine}</div>${prize}<div class="hint">¡Mucha suerte! Se rifa cuando el animador lo diga.</div>`;
-    if (!me)
-      return `<div class="rc-title">🎟 ¡Hay rifa!</div>${prize}<div class="hint">Escribe tu nombre y entra para escoger tu balota.</div>`;
-    return `<div class="rc-title">🎟 ¡Hay rifa!</div>${prize}<button class="primary bigbtn" data-open-raffle>Participar en la rifa</button>`;
-  }
+  let rPaidOk = false; // ya marcó "YA PAGUÉ MI CUOTA" y presionó Seguir
 
   function renderRaffle() {
-    const r = game?.raffle;
+    const r = game.raffle;
     const mine = me?.raffleNumber ?? null;
-    const showCard = !!r && (r.open || mine !== null);
-    document.querySelectorAll('[data-raffle]').forEach((el) => {
-      el.classList.toggle('hidden', !showCard);
-      if (!showCard) return;
-      const html = raffleCardHtml(r, mine, el.classList.contains('compact'));
-      if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
-    });
-    if (!rPanelOpen || !r) return;
-
     $('rafflePrize').textContent = r.prize ? `Premio: ${r.prize}` : '';
     $('rafflePrize').classList.toggle('hidden', !r.prize);
     const step = mine !== null ? 'Mine' : !r.open ? 'Closed' : !rPaidOk ? 'Pay' : 'Pick';
     for (const s of ['Mine', 'Closed', 'Pay', 'Pick']) $('rStep' + s).classList.toggle('hidden', s !== step);
     if (step === 'Mine') $('rMyNum').textContent = mine;
     if (step === 'Pick') renderGrid(r);
+    $('rWinners').classList.toggle('hidden', !r.winners.length);
+    const ol = $('rWinnersList');
+    ol.innerHTML = '';
+    r.winners.forEach((w) => { const li = document.createElement('li'); li.textContent = `Balota ${w.number} — ${w.name}${w.prize ? ' · ' + w.prize : ''}`; ol.appendChild(li); });
   }
 
   function renderGrid(r) {
@@ -292,17 +302,6 @@
     });
   }
 
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-open-raffle]')) return;
-    rPanelOpen = true;
-    $('rMsg').textContent = '';
-    $('rafflePanel').classList.remove('hidden');
-    renderRaffle();
-  });
-  $('raffleClose').addEventListener('click', () => {
-    rPanelOpen = false;
-    $('rafflePanel').classList.add('hidden');
-  });
   $('rPaid').addEventListener('change', (e) => ($('rNext').disabled = !e.target.checked));
   $('rNext').addEventListener('click', () => {
     if (!$('rPaid').checked) return;
@@ -329,7 +328,7 @@
     toastTimer = setTimeout(() => t.classList.add('hidden'), 4000);
   }
 
-  // Mantener la pantalla encendida mientras juegan
+  // Mantener la pantalla encendida mientras participan
   let wakeLock = null;
   async function keepAwake() {
     try {
@@ -339,5 +338,6 @@
       }
     } catch {}
   }
+  document.addEventListener('click', () => { if (me) keepAwake(); }, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) keepAwake(); });
 })();

@@ -115,7 +115,7 @@ h3:first-child { margin-top: 0; }
 .mask button.on { background: var(--accent); }
 ul.plain, ol.plain { margin: 0; padding-left: 20px; }
 ul.plain li, ol.plain li { margin: 3px 0; }
-.songpick { list-style: none; padding: 0; margin: 0; max-height: 320px; overflow: auto; columns: 2 240px; }
+.songpick { list-style: none; padding: 0; margin: 0; max-height: 320px; overflow-y: auto; overflow-x: hidden; columns: 2 240px; }
 .songpick li { break-inside: avoid; }
 .songpick button { width: 100%; text-align: left; background: transparent; padding: 5px 8px; border-radius: 6px; }
 .songpick button:hover { background: var(--line); }
@@ -218,6 +218,78 @@ body.no-room #phaseBadge, body.no-room #stats, body.no-room #screenLink, body.no
 .biglist a:hover, .biglist a:focus { border-color: var(--accent); }
 .biglist small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; margin-top: 4px; }
 
+/* ── Eventos (portada de vecinos y panel) ── */
+.sec-title { margin: 22px 0 12px; font-size: 20px; }
+.backlink { display: inline-block; color: var(--muted); text-decoration: none; font-size: 14px; margin-bottom: 4px; }
+.backlink:hover { color: var(--accent); }
+.linkbtn { text-align: center; text-decoration: none; border-radius: 10px; }
+.evlist { list-style: none; padding: 0; margin: 0 0 30px; display: flex; flex-direction: column; gap: 12px; }
+.evcard { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: var(--radius); background: var(--panel);
+  border: 2px solid var(--line); color: var(--text); text-decoration: none; }
+a.evcard:hover, a.evcard:focus { border-color: var(--accent); }
+.evcard.locked { opacity: .55; }
+.evcard.t-bingo { border-left: 6px solid var(--accent); }
+.evcard.t-rifa { border-left: 6px solid var(--accent2); }
+.evcard.t-karaoke { border-left: 6px solid #7ad7ff; }
+.evicon { font-size: 34px; flex: none; }
+.evbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.evbody b { font-size: 19px; }
+.evbody small { color: var(--muted); }
+.evkind { text-transform: uppercase; letter-spacing: 1px; font-size: 11px; font-weight: 800; color: var(--accent) !important; }
+.rprize { font-size: 5vh; font-weight: 900; color: var(--accent); margin: 2vh 0 1vh; }
+.rstate { font-size: 3vh; }
+
+/* Panel: páginas */
+body.admin .page { padding: 16px; max-width: 1400px; margin: 0 auto; }
+.topbar .homelink { color: var(--text); font-weight: 800; text-decoration: none; }
+.spacer { flex: 1; }
+.btnlike { display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 10px; background: var(--line); color: var(--text); text-decoration: none; font: inherit; }
+.btnlike.small { padding: 6px 10px; font-size: 13px; }
+.btnlike.primary { background: var(--accent); color: #2a1440; font-weight: 700; }
+.small-link { color: var(--accent); font-size: 13px; }
+body.role-room .master-only { display: none !important; }
+.homehead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; }
+@media (max-width: 900px) { .homehead { grid-template-columns: 1fr; } }
+.box.vecinos { display: flex; gap: 16px; align-items: center; }
+.box.vecinos img { width: 130px; background: #fff; border-radius: 10px; padding: 6px; flex: none; }
+.createbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bigaction { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 10px; border-radius: var(--radius); text-decoration: none;
+  font-size: 34px; color: var(--text); background: var(--panel); border: 2px solid var(--line); transition: transform .1s; }
+.bigaction span { font-size: 16px; font-weight: 800; }
+.bigaction:hover { transform: translateY(-2px); border-color: var(--accent); }
+.bigaction.t-bingo span { color: var(--accent); }
+.bigaction.t-rifa span { color: var(--accent2); }
+.bigaction.t-karaoke span { color: #7ad7ff; }
+.evgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.evcard.admin { flex-direction: column; align-items: stretch; gap: 6px; }
+.evcard.admin .evtop { display: flex; gap: 12px; align-items: center; }
+.evcard.admin .evtop b { display: block; font-size: 18px; }
+.evcard.admin .row { gap: 6px; margin-top: 4px; }
+.evstatus { margin: 4px 0 0; font-weight: 600; }
+.closedbox { margin-top: 24px; }
+.closedbox .evcard { opacity: .75; }
+.createform { max-width: 760px; margin: 0 auto; }
+.createform h2 { margin-top: 0; }
+.createform details { margin: 12px 0; background: var(--panel); }
+label.field.wide { max-width: none; }
+label.field.wide input { width: 100%; }
+.evbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.evbar h2 { margin: 0; font-size: 22px; }
+/* En Ajustes: la barra queda fija y el botón para volver a jugar se hace grande y llamativo */
+.evbar.sticky { position: sticky; top: 0; z-index: 30; background: var(--bg); padding: 10px 0; box-shadow: 0 10px 20px -12px #000c; }
+.playcta { font-size: 21px; font-weight: 900; padding: 14px 28px; border-radius: 14px; color: #2a1440;
+  background: linear-gradient(135deg, #ffe066, var(--accent)); box-shadow: 0 0 0 0 #ffcc33aa, 0 8px 22px #ffcc3355;
+  animation: ctaPulse 1.8s ease-out infinite; }
+.playcta:hover { transform: translateY(-1px) scale(1.03); }
+@keyframes ctaPulse { 0% { box-shadow: 0 0 0 0 #ffcc33aa, 0 8px 22px #ffcc3355; } 70% { box-shadow: 0 0 0 14px #ffcc3300, 0 8px 22px #ffcc3355; } 100% { box-shadow: 0 0 0 0 #ffcc3300, 0 8px 22px #ffcc3355; } }
+@media (prefers-reduced-motion: reduce) { .playcta { animation: none; } }
+body.admin #v-event .layout { padding: 0; }
+body.admin #v-event .tab { border-radius: var(--radius); margin-bottom: 14px; }
+.subbox { margin-top: 20px; background: var(--bg2); }
+.klist { list-style: none; padding: 0; margin: 8px 0 14px; display: flex; flex-direction: column; gap: 8px; }
+.klist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); }
+.klist li.current { outline: 2px solid var(--accent); }
+
 /* ── Pantalla ── */
 body.screen { overflow: hidden; height: 100vh; }
 .scr { display: grid; grid-template-columns: 1fr 360px; gap: 3vw; height: 100vh; padding: 3vw; }
@@ -238,3 +310,5 @@ body.screen { overflow: hidden; height: 100vh; }
 .bigpat i.on { background: var(--accent); }
 .scr ol { margin: 0; padding-left: 24px; font-size: 2.2vh; }
 @media (max-width: 800px) { .scr { grid-template-columns: 1fr; height: auto; } body.screen { overflow: auto; height: auto; } }
+
+#notMe { color: var(--accent); }

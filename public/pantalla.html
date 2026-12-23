@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bingo Musical · Pantalla</title>
+  <title>Pantalla · Bingo y Pachanga</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="screen">
@@ -11,13 +11,14 @@
     <div class="mainz">
       <p class="brand" id="evBrand"></p>
       <p class="event" id="evTitle"></p>
-      <h1 class="logo">🎵 Bingo <span>Musical</span></h1>
+      <h1 class="logo" id="evLogo"></h1>
       <p class="welcome" id="evWelcome"></p>
 
+      <!-- Cuenta regresiva (bingo) y letra (karaoke) -->
       <div id="introBox" class="hidden">
         <div id="introSing">
-          <h2 class="logo">🎤 ¡Prepárate, <span>vamos a cantar!</span></h2>
-          <p id="introTitle" class="hint" style="font-size:2.4vh"></p>
+          <h2 class="logo" id="singHead">🎤 ¡Prepárate, <span>vamos a cantar!</span></h2>
+          <p id="introTitle" class="hint" style="font-size:3vh"></p>
           <div id="introLyrics" class="lyrics big"></div>
         </div>
         <div id="introCount" class="hidden">
@@ -26,36 +27,40 @@
         </div>
       </div>
 
-      <div id="gameBox">
-      <div class="ring">
-        <svg viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="45" fill="none" stroke="var(--line)" stroke-width="7"/>
-          <circle id="ringArc" cx="50" cy="50" r="45" fill="none" stroke="var(--accent)" stroke-width="7"
-                  stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="282.7"/>
-        </svg>
-        <div class="num"><span>CANCIÓN</span><b id="sNum">–</b><span id="sOf"></span></div>
+      <!-- Bingo -->
+      <div id="gameBox" class="hidden">
+        <div class="ring">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="45" fill="none" stroke="var(--line)" stroke-width="7"/>
+            <circle id="ringArc" cx="50" cy="50" r="45" fill="none" stroke="var(--accent)" stroke-width="7"
+                    stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="282.7"/>
+          </svg>
+          <div class="num"><span>CANCIÓN</span><b id="sNum">–</b><span id="sOf"></span></div>
+        </div>
+        <div id="sState"></div>
+        <div id="sTitle"></div>
       </div>
-      <div id="sState"></div>
-      <div id="sTitle"></div>
+
+      <!-- Rifa -->
+      <div id="rifaBox" class="hidden">
+        <p id="rPrize" class="rprize"></p>
+        <p id="rState" class="rstate"></p>
       </div>
     </div>
+
     <div class="sidez">
       <div class="join">
         <img alt="Código QR para entrar">
-        <div>Escanea para jugar<br><span id="joinUrl" style="color:var(--accent)"></span></div>
+        <div>Escanea para participar<br><span id="joinUrl" style="color:var(--accent)"></span></div>
       </div>
-      <div style="text-align:center">
+      <div id="patSide" class="hidden" style="text-align:center">
         <b>Se juega:</b> <span id="patName"></span>
         <div id="bigPat" class="bigpat"></div>
-        <span class="hint">👥 <span id="online">0</span> conectados</span>
       </div>
-      <div>
+      <div style="text-align:center"><span class="hint">👥 <span id="online">0</span> conectados</span></div>
+      <div id="winSide" class="hidden">
         <b>🏆 Ganadores</b>
         <ol id="winners"></ol>
-      </div>
-      <div id="raffleSide" class="hidden">
-        <b>🎟 Rifa</b> <span id="raffleInfo"></span>
-        <ol id="raffleWinners"></ol>
       </div>
     </div>
   </div>
